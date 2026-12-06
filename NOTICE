@@ -1,0 +1,6 @@
+Qwen2.5-Math-1.5B-Instruct
+Copyright 2024 Alibaba Cloud
+Licensed under the Apache License, Version 2.0.
+
+The file in this repository's release is the 4-bit (Q4_K_M) GGUF conversion published by
+bartowski on Hugging Face, redistributed unchanged apart from its file name.
