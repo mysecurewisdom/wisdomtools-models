@@ -2,5 +2,15 @@ Qwen2.5-Math-1.5B-Instruct
 Copyright 2024 Alibaba Cloud
 Licensed under the Apache License, Version 2.0.
 
-The file in this repository's release is the 4-bit (Q4_K_M) GGUF conversion published by
+The file in the release qwen2.5-math-1.5b-q4km is the 4-bit (Q4_K_M) GGUF conversion published by
 bartowski on Hugging Face, redistributed unchanged apart from its file name.
+
+Gemma 4 E2B instruct
+Copyright Google LLC
+Licensed under the Apache License, Version 2.0. (The LICENSE file holds its text. The copyright
+line at the end of that file is Qwen's.)
+
+The files in the release gemma-4-e2b-it-qat-ud-q4kxl are the QAT 4-bit (UD-Q4_K_XL) GGUF conversion
+published by Unsloth on Hugging Face, cut in two and otherwise unchanged apart from its file name,
+and the mmproj (Q8_0) GGUF file published by ggml-org on Hugging Face, redistributed unchanged
+apart from its file name.

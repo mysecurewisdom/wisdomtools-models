@@ -1,0 +1,81 @@
+name: Copy Gemma 4 E2B to a release
+
+# Puts the two files of the WisdomTools app's AI helper into a release of this repository,
+# unchanged, so that the app can download them from here when Hugging Face fails.
+# It only runs when someone taps "Run workflow". If the release is already there, it does nothing.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency: copy-gemma
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: gemma-4-e2b-it-qat-ud-q4kxl
+      MODEL: gemma-4-e2b-it-qat-ud-q4_k_xl.gguf
+      MODEL_SHA: e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889
+      MODEL_FROM: https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/66a399f68ddd113b06dff02fca9523e55465d11d/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf
+      IMAGES: mmproj-gemma-4-e2b-it-q8_0.gguf
+      IMAGES_SHA: 042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429
+      IMAGES_FROM: https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/mmproj-gemma-4-E2B-it-Q8_0.gguf
+    steps:
+      - name: Look whether the release is already there
+        id: look
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$draft" = false ]; then
+            echo "The release $TAG is already there. Nothing to do."
+            echo "done=yes" >> "$GITHUB_OUTPUT"
+          elif [ "$draft" = true ]; then
+            echo "Removing what an unfinished run left behind."
+            gh release delete "$TAG" --yes
+          fi
+
+      - name: Download both files from Hugging Face
+        if: steps.look.outputs.done != 'yes'
+        run: |
+          get() {
+            for try in 1 2 3 4 5 6 7 8; do
+              curl -fsSL -C - -o "$1" "$2" && return 0
+              sleep $((try * 10))
+            done
+            return 1
+          }
+          get "$MODEL" "$MODEL_FROM"
+          get "$IMAGES" "$IMAGES_FROM"
+
+      - name: Check that they are the exact files
+        if: steps.look.outputs.done != 'yes'
+        run: |
+          echo "$MODEL_SHA  $MODEL" | sha256sum -c
+          echo "$IMAGES_SHA  $IMAGES" | sha256sum -c
+
+      - name: Cut the model in two (a release file must be under 2 GiB)
+        if: steps.look.outputs.done != 'yes'
+        run: |
+          head -c 1310720000 "$MODEL" > "$MODEL.part1"
+          tail -c +1310720001 "$MODEL" > "$MODEL.part2"
+          rm "$MODEL"
+          cat "$MODEL.part1" "$MODEL.part2" | sha256sum | grep -q "^$MODEL_SHA "
+          ls -l
+
+      - name: Publish the release
+        if: steps.look.outputs.done != 'yes'
+        run: |
+          cat > notes.md <<'NOTES'
+          Unchanged copies of the two files that the WisdomTools app's AI helper uses.
+
+          - `gemma-4-e2b-it-qat-ud-q4_k_xl.gguf.part1` and `.part2`: Unsloth's `gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf`, cut in two because a release file must be under 2 GiB. Put one after the other, they are the original file: 2,620,370,976 bytes, SHA-256 `e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889`.
+          - `mmproj-gemma-4-e2b-it-q8_0.gguf`: the part that reads pictures, ggml-org's `mmproj-gemma-4-E2B-it-Q8_0.gguf`. 557,368,096 bytes, SHA-256 `042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429`.
+
+          Gemma 4 E2B is made by Google DeepMind. Copyright Google LLC, Apache License 2.0; see README, LICENSE and NOTICE.
+          NOTES
+          gh release create "$TAG" "$MODEL.part1" "$MODEL.part2" "$IMAGES" \
+            --title "Gemma 4 E2B instruct, QAT UD-Q4_K_XL GGUF, with its picture part" --notes-file notes.md
+          echo "Done: https://github.com/$GH_REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
